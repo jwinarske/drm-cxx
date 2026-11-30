@@ -1,6 +1,6 @@
 [wrap-git]
 url = https://github.com/jwinarske/shadertoy-cxx.git
-revision = c1b6bcaa19afd13a7ba7834060c536c88bf9f306
+revision = v0.3.0
 depth = 1
 
 [provide]
