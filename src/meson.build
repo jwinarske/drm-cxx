@@ -506,3 +506,28 @@ pkg.generate(drm_cxx_lib,
   description : 'C++17 DRM/KMS library',
   version : meson.project_version(),
 )
+
+# License texts. MIT needs its notice to travel with the binary, and so do the
+# licenses of the vendored code that can be compiled into it or installed with
+# its headers: fmt, the tl-expected and tcb-span polyfills, toml++,
+# Vulkan-Headers and xcursor-mini. All six are listed whether or not this
+# configuration uses them, so the set cannot drift from the build options.
+doc_dir = get_option('datadir') / 'doc' / meson.project_name()
+install_data('../LICENSE', install_dir : doc_dir)
+install_data(
+  '../third_party/fmt/LICENSE',
+  '../third_party/tl-expected/COPYING',
+  '../third_party/tcb-span/LICENSE_1_0.txt',
+  '../third_party/tomlplusplus/LICENSE',
+  '../third_party/Vulkan-Headers/LICENSE.md',
+  '../third_party/xcursor-mini/LICENSE',
+  rename : [
+    'fmt.txt',
+    'tl-expected.txt',
+    'tcb-span.txt',
+    'tomlplusplus.txt',
+    'Vulkan-Headers.txt',
+    'xcursor-mini.txt',
+  ],
+  install_dir : doc_dir / 'third_party',
+)

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: (c) 2025 - 2026 ThorVG project
+// SPDX-License-Identifier: MIT
+
 /*
  * Copyright (c) 2025 - 2026 ThorVG project. All rights reserved.
 

@@ -587,3 +587,25 @@ configure_file(
 
 install(FILES "${PROJECT_BINARY_DIR}/drm-cxx.pc"
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+
+# License texts. MIT needs its notice to travel with the binary, and so do the
+# licenses of the vendored code that can be compiled into it or installed with
+# its headers: fmt, the tl-expected and tcb-span polyfills, toml++,
+# Vulkan-Headers and xcursor-mini. All six are listed whether or not this
+# configuration uses them, so the set cannot drift from the build options.
+install(FILES "${PROJECT_SOURCE_DIR}/LICENSE"
+  DESTINATION ${CMAKE_INSTALL_DOCDIR})
+foreach(_lic
+    "fmt|fmt/LICENSE"
+    "tl-expected|tl-expected/COPYING"
+    "tcb-span|tcb-span/LICENSE_1_0.txt"
+    "tomlplusplus|tomlplusplus/LICENSE"
+    "Vulkan-Headers|Vulkan-Headers/LICENSE.md"
+    "xcursor-mini|xcursor-mini/LICENSE")
+  string(REPLACE "|" ";" _lic "${_lic}")
+  list(GET _lic 0 _name)
+  list(GET _lic 1 _file)
+  install(FILES "${PROJECT_SOURCE_DIR}/third_party/${_file}"
+    DESTINATION ${CMAKE_INSTALL_DOCDIR}/third_party
+    RENAME "${_name}.txt")
+endforeach()
