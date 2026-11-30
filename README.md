@@ -253,4 +253,9 @@ Compile-time floor: `-DDRM_CXX_LOG_LEVEL=4`.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
+
+The vendored code in `third_party/` is under its own licenses: fmt and toml++
+(MIT), tl-expected (CC0-1.0), tcb-span (BSL-1.0), Vulkan-Headers (Apache-2.0
+or MIT) and xcursor-mini (HPND-sell-variant).  An install puts `LICENSE` and
+their texts in `share/doc/drm-cxx/`.

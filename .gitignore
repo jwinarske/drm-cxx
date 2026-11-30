@@ -14,7 +14,6 @@ meson-private/
 # Downloaded subproject sources and package cache
 subprojects/.wraplock
 subprojects/libdisplay-info/
-subprojects/Vulkan-Headers/
 subprojects/v4l-utils.wrap
 subprojects/v4l-utils/
 subprojects/packagecache/
