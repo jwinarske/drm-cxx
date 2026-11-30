@@ -1,5 +1,22 @@
 # Changelog
 
+## v5.2.2 — 2026-11-30: license texts installed, shadertoy-cxx pinned
+
+Packaging only; no library code changed. Drop-in for 5.2.1: same soname
+(`libdrm-cxx.so.5`), same exported symbols.
+
+### Build
+
+- CMake and meson install `LICENSE` to `share/doc/drm-cxx` and the license
+  texts of the vendored code (fmt, tl-expected, tcb-span, toml++,
+  Vulkan-Headers, xcursor-mini) to its `third_party/` subdirectory. MIT and
+  the vendored licenses need their notice to travel with the binary. (#397)
+- The shadertoy-cxx meson wrap tracked `main`; it is pinned to the
+  shadertoy-cxx v0.3.0 tag. The unused Vulkan-Headers wrap, which also
+  tracked `main`, is removed; meson reads the `third_party/Vulkan-Headers`
+  submodule. (#397, #398)
+- The two files vendored from ThorVG's Janitor example carry SPDX tags. (#397)
+
 ## v5.2.1 — 2026-11-21: loads on a libdrm older than 2.4.108
 
 GEM handles are closed with `DRM_IOCTL_GEM_CLOSE` instead of
