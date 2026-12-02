@@ -1,5 +1,25 @@
 # Changelog
 
+## v5.3.0 — 2026-12-02: DRM_MODE_ROTATE_0 needs no rotation property
+
+A plane-matching fix, and one new method. ABI-compatible: soname stays
+`libdrm-cxx.so.5`; nothing is removed.
+
+### Fixes
+
+- The allocator required every bit of a layer's rotation from the plane,
+  `DRM_MODE_ROTATE_0` included. A plane with no rotation property (tidss) has
+  `rotation_bits` 0, so an unrotated layer that stated `ROTATE_0` matched no
+  plane: every frame was dropped and the screen stayed black while the commits
+  succeeded. `ROTATE_0` is now the identity every plane scans out; only the bits
+  beyond it need the plane's support. (#399)
+
+### API
+
+- `PlaneCapabilities::supports_rotation_value(rotation)`: whether the plane can
+  apply a `DRM_MODE_ROTATE_*` | `DRM_MODE_REFLECT_*` value, with `ROTATE_0`
+  needing no support. The allocator's static check uses it. (#399)
+
 ## v5.2.2 — 2026-11-30: license texts installed, shadertoy-cxx pinned
 
 Packaging only; no library code changed. Drop-in for 5.2.1: same soname
