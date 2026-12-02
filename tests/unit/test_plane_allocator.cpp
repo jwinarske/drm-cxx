@@ -7,6 +7,7 @@
 #include <drm-cxx/fmt/format_mod.hpp>
 
 #include <drm_fourcc.h>
+#include <drm_mode.h>
 
 #include <array>
 #include <cstdint>
@@ -263,6 +264,26 @@ TEST(PlaneCapabilitiesTest, ScansOutWithoutInFormatsIsLinearOnly) {
   EXPECT_TRUE(caps.scans_out_linear(DRM_FORMAT_XRGB8888));
   EXPECT_FALSE(caps.scans_out(DRM_FORMAT_XRGB8888, 0x0800000000000001ULL));
   EXPECT_FALSE(caps.scans_out_linear(DRM_FORMAT_ARGB8888));
+}
+
+// DRM_MODE_ROTATE_0 is the identity: a plane without a rotation property
+// (rotation_bits 0, as on tidss) still takes an unrotated layer, and only the
+// bits beyond it need support.
+TEST(PlaneCapabilitiesTest, RotateZeroNeedsNoRotationProperty) {
+  const drm::planes::PlaneCapabilities none;
+  EXPECT_TRUE(none.supports_rotation_value(0));
+  EXPECT_TRUE(none.supports_rotation_value(DRM_MODE_ROTATE_0));
+  EXPECT_FALSE(none.supports_rotation_value(DRM_MODE_ROTATE_90));
+  EXPECT_FALSE(none.supports_rotation_value(DRM_MODE_ROTATE_0 | DRM_MODE_REFLECT_X));
+
+  drm::planes::PlaneCapabilities flips;
+  flips.supports_rotation = true;
+  flips.rotation_bits = DRM_MODE_ROTATE_0 | DRM_MODE_ROTATE_180 | DRM_MODE_REFLECT_X;
+  EXPECT_TRUE(flips.supports_rotation_value(DRM_MODE_ROTATE_0));
+  EXPECT_TRUE(flips.supports_rotation_value(DRM_MODE_ROTATE_180));
+  EXPECT_TRUE(flips.supports_rotation_value(DRM_MODE_ROTATE_0 | DRM_MODE_REFLECT_X));
+  EXPECT_FALSE(flips.supports_rotation_value(DRM_MODE_ROTATE_90));
+  EXPECT_FALSE(flips.supports_rotation_value(DRM_MODE_ROTATE_0 | DRM_MODE_REFLECT_Y));
 }
 
 // set_excluded_planes leaves planes out of for_crtc and refills the cached

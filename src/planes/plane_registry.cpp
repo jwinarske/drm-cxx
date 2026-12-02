@@ -47,6 +47,11 @@ bool PlaneCapabilities::scans_out_linear(const uint32_t fmt) const {
   return scans_out(fmt, DRM_FORMAT_MOD_LINEAR);
 }
 
+bool PlaneCapabilities::supports_rotation_value(const uint64_t rotation) const {
+  const uint64_t needed = rotation & ~static_cast<uint64_t>(DRM_MODE_ROTATE_0);
+  return (rotation_bits & needed) == needed;
+}
+
 bool PlaneCapabilities::compatible_with_crtc(const uint32_t crtc_index) const {
   // possible_crtcs is a 32-bit mask; a larger index has no bit (and shifting
   // by it is undefined).

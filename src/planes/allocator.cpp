@@ -1437,7 +1437,9 @@ bool Allocator::plane_statically_compatible(const PlaneCapabilities& plane, cons
   // The plane must expose every requested rotation/reflect bit, not merely
   // have a rotation property: a plane can advertise rotation yet implement
   // only 0/180 or reflect and would silently drop a 90/270 request.
-  if (layer.rotation() != 0 && (plane.rotation_bits & layer.rotation()) != layer.rotation()) {
+  // DRM_MODE_ROTATE_0 needs no support: requiring it from a plane without a
+  // rotation property (tidss) excluded every plane for an unrotated layer.
+  if (!plane.supports_rotation_value(layer.rotation())) {
     return false;
   }
 

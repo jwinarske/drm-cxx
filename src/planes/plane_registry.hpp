@@ -198,6 +198,12 @@ struct PlaneCapabilities {
 
   [[nodiscard]] bool compatible_with_crtc(uint32_t crtc_index) const;
 
+  /// Whether the plane can apply `rotation` (DRM_MODE_ROTATE_* |
+  /// DRM_MODE_REFLECT_*). DRM_MODE_ROTATE_0 is the identity, which every plane
+  /// scans out whether or not it has a rotation property; only the bits
+  /// beyond it must appear in rotation_bits.
+  [[nodiscard]] bool supports_rotation_value(uint64_t rotation) const;
+
   /// The precomputed bandwidth class for `modifier` (normally one of this plane's
   /// advertised modifiers). Falls back to a live `fmt::classify()` for a modifier
   /// not in the advertised set. O(log N) lookup.
