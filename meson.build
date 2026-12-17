@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 project('drm-cxx', ['c', 'cpp'],
-  version : '5.3.0',
+  version : '5.3.1',
   meson_version : '>=1.3.0',
   license : 'MIT',
   default_options : [
