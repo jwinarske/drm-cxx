@@ -34,6 +34,7 @@ extern "C" {
 #include <unistd.h>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 #endif
 
 namespace drm::session {
@@ -107,6 +108,8 @@ struct TrackedDevice {
   int fd{-1};
   int device_id{-1};
   bool preserve_fd_across_resume{false};
+  // Opened through input_opener(): libinput closes and reopens it itself.
+  bool input{false};
 };
 
 // Route libseat's own diagnostics into drm::log, tagged `[libseat]`, so
@@ -230,7 +233,21 @@ void Seat::on_enable_trampoline(libseat* seat, void* userdata) {
     return;
   }
 
-  for (auto& [path, dev] : impl->devices) {
+  // By path: a resume_cb that resumes libinput opens devices, which adds to
+  // the map, and one may release a device.
+  std::vector<std::string> paths;
+  paths.reserve(impl->devices.size());
+  for (const auto& [path, dev] : impl->devices) {
+    if (!dev.input) {
+      paths.push_back(path);
+    }
+  }
+  for (const auto& path : paths) {
+    const auto it = impl->devices.find(path);
+    if (it == impl->devices.end()) {
+      continue;
+    }
+    TrackedDevice& dev = it->second;
     if (dev.preserve_fd_across_resume) {
       // Capability-revoke backend (logind / seatd / builtin): the fd
       // integer is still valid in our process, the kernel just lifted
@@ -455,7 +472,7 @@ drm::input::InputDeviceOpener Seat::input_opener() {
         if (device_id < 0) {
           return -ENOENT;
         }
-        impl->devices[key] = TrackedDevice{key, fd, device_id};
+        impl->devices[key] = TrackedDevice{key, fd, device_id, false, true};
         (*tracked)[fd] = key;
         return fd;
       },
@@ -482,6 +499,8 @@ drm::input::InputDeviceOpener Seat::input_opener() {
           }
           impl->devices.erase(dit);
         }
+        // libseat leaves the fd to us.
+        ::close(fd);
       },
   };
 }

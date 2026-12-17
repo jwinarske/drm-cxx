@@ -69,11 +69,9 @@ struct SessionPumpState {
 /// non-null) suspend/resume libinput. `state`, `scene`, and `input`
 /// must outlive `seat`.
 ///
-/// The resume callback filters on `/dev/dri/` because libseat fires the
-/// resume callback once per managed device — DRM card AND every input
-/// fd. A naive `pending_resume_fd = new_fd` assignment would let an
-/// input-device resume overwrite the card fd we actually need to swap;
-/// the input::Seat handles its own input-device fds via input->resume().
+/// The resume callback filters on `/dev/dri/` because it fires once per
+/// device taken with take_device, and only the card fd is ours to swap.
+/// The input::Seat reopens its own devices via input->resume().
 ///
 /// `on_pause_extra` runs at the end of the pause callback — after the
 /// scene has dropped its FBs and libinput has been suspended. Use it
