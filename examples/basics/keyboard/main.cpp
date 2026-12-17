@@ -753,13 +753,9 @@ int main(int argc, char** argv) try {
       repeater.cancel();
       (void)input_seat.suspend();
     });
-    // libseat fires resume once per tracked device — the DRM card and
-    // every libinput evdev fd opened through Seat::input_opener. Only
-    // the card fd belongs in pending_resume_fd; the input fds are
-    // already plumbed back to libinput by the InputDeviceOpener path.
-    // Without this filter the demo would swap output->device to the
-    // last-iterated evdev fd and the post-resume atomic commit would
-    // fail on a non-DRM fd.
+    // Resume fires once per device taken with take_device; only the card
+    // fd belongs in pending_resume_fd. libinput reopens the input devices
+    // itself, through Seat::input_opener.
     seat->set_resume_callback([&](std::string_view path, int new_fd) {
       session_paused = false;
       (void)input_seat.resume();

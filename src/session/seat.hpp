@@ -80,15 +80,16 @@ class Seat {
   using PauseCallback = std::function<void()>;
 
   /// Fires after the seat has become active again, once for every
-  /// device the caller had taken. Seat has already reopened the
+  /// device the caller had taken (not for input_opener()'s: libinput
+  /// reopens those when it is resumed). Seat has already reopened the
   /// device and holds a fresh fd; the argument is that new fd (the
-  /// old one is closed and should be discarded). Every piece of
+  /// old one is dead; closing it is the caller's). Every piece of
   /// per-fd kernel state (framebuffers, property blobs, client caps,
   /// GEM handles) is dead and must be rebuilt on the new fd.
   using ResumeCallback = std::function<void(std::string_view path, int new_fd)>;
 
   /// Fires on resume for a device Seat could not reopen, instead of the
-  /// resume callback. The old fd is already closed; the device is gone for
+  /// resume callback. The old fd is dead, and the caller's to close; the device is gone for
   /// this session (take_device can try again later). Unset, the failure is
   /// only logged.
   using ResumeFailedCallback = std::function<void(std::string_view path, std::error_code ec)>;
@@ -124,8 +125,9 @@ class Seat {
   [[nodiscard]] std::optional<DeviceHandle> take_device(std::string_view path,
                                                         TakeDeviceOpts opts = {});
 
-  /// Close a device explicitly. Normally unnecessary — the destructor
-  /// closes everything.
+  /// Give a device back to the seat explicitly. Normally unnecessary — the
+  /// destructor gives back everything. The fd stays open: closing it is the
+  /// caller's.
   void release_device(std::string_view path);
 
   void set_pause_callback(PauseCallback fn);

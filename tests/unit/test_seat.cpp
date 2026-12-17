@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <chrono>
 #include <deque>
+#include <fcntl.h>
 #include <gtest/gtest.h>
 extern "C" {
 #include <libseat.h>
@@ -29,7 +30,6 @@ struct FakeSeat {
   void* userdata{nullptr};
   std::deque<bool> events;  // true = enable, false = disable
   int next_id{1};
-  int next_fd{100};
   std::map<std::string, int> open_errno;  // path -> errno for the next open
   std::vector<int> closed_ids;
   int opens{0};
@@ -95,7 +95,10 @@ int libseat_open_device(libseat* /*seat*/, const char* path, int* fd) {
     g_fake.open_errno.erase(it);
     return -1;
   }
-  *fd = g_fake.next_fd++;
+  *fd = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+  if (*fd < 0) {
+    return -1;
+  }
   return g_fake.next_id++;
 }
 
@@ -194,6 +197,84 @@ TEST_F(SeatTest, OpenTimesOutWhenSeatNeverEnabled) {
   EXPECT_FALSE(seat.has_value());
   EXPECT_TRUE(g_fake.seat_closed);
   EXPECT_LT(took, std::chrono::seconds{2});
+}
+
+namespace {
+
+bool is_open(int fd) {
+  return ::fcntl(fd, F_GETFD) != -1;
+}
+
+}  // namespace
+
+// libseat leaves the fd to whoever opened the device, and libinput to the
+// opener: closing an input device closes its fd (#403).
+TEST_F(SeatTest, ClosingAnInputDeviceClosesItsFd) {
+  auto seat = drm::session::Seat::open();
+  ASSERT_TRUE(seat.has_value());
+  const auto opener = seat->input_opener();
+  const int fd = opener.open("/dev/input/event3", O_RDWR);
+  ASSERT_GE(fd, 0);
+  ASSERT_TRUE(is_open(fd));
+  opener.close(fd);
+  EXPECT_FALSE(is_open(fd));
+  EXPECT_EQ(g_fake.closed_ids.size(), 1U);
+}
+
+// An input device is libinput's to reopen: a resume that comes before libinput
+// has suspended leaves it alone, and libinput closing it later closes it all.
+TEST_F(SeatTest, ResumeLeavesInputDevicesToLibinput) {
+  auto seat = drm::session::Seat::open();
+  ASSERT_TRUE(seat.has_value());
+  ASSERT_TRUE(seat->take_device("/dev/dri/card0").has_value());
+  const auto opener = seat->input_opener();
+  const int fd = opener.open("/dev/input/event3", O_RDWR);
+  ASSERT_GE(fd, 0);
+
+  std::vector<std::string> resumed;
+  seat->set_resume_callback([&](std::string_view path, int /*fd*/) { resumed.emplace_back(path); });
+  g_fake.events = {false, true};
+  seat->dispatch();
+  seat->dispatch();
+  EXPECT_EQ(resumed, (std::vector<std::string>{"/dev/dri/card0"}));
+  EXPECT_EQ(g_fake.opens, 3) << "the card twice, the input device once";
+
+  opener.close(fd);
+  EXPECT_FALSE(is_open(fd));
+}
+
+// libinput resumed from the resume callback opens its devices while the resume
+// is going through the held ones.
+TEST_F(SeatTest, ResumeCallbackMayOpenInputDevices) {
+  auto seat = drm::session::Seat::open();
+  ASSERT_TRUE(seat.has_value());
+  drm::session::TakeDeviceOpts keep;
+  keep.preserve_fd_across_resume = true;
+  ASSERT_TRUE(seat->take_device("/dev/dri/card0", keep).has_value());
+  ASSERT_TRUE(seat->take_device("/dev/dri/card1", keep).has_value());
+  const auto opener = seat->input_opener();
+
+  std::vector<int> fds;
+  int resumes = 0;
+  seat->set_resume_callback([&](std::string_view /*path*/, int /*fd*/) {
+    if (resumes++ > 0) {
+      return;
+    }
+    for (int i = 0; i < 64; ++i) {  // enough to make the device map rehash
+      fds.push_back(opener.open(("/dev/input/event" + std::to_string(i)).c_str(), O_RDWR));
+    }
+  });
+  g_fake.events = {false, true};
+  seat->dispatch();
+  seat->dispatch();
+
+  EXPECT_EQ(resumes, 2) << "once for each card, none for an input device";
+  EXPECT_TRUE(g_fake.closed_ids.empty()) << "a device just opened was closed again";
+  for (const int fd : fds) {
+    ASSERT_GE(fd, 0);
+    opener.close(fd);
+    EXPECT_FALSE(is_open(fd));
+  }
 }
 
 // NOLINTEND(bugprone-unchecked-optional-access)
