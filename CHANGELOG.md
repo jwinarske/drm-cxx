@@ -1,5 +1,19 @@
 # Changelog
 
+## v5.3.1 — 2026-12-16: the legacy cursor is shown where it is asked to be
+
+A cursor fix. Drop-in for 5.3.0: same soname (`libdrm-cxx.so.5`), same exported
+symbols.
+
+### Fixes
+
+- On the legacy cursor path (`RendererConfig::prefer_legacy`, or no atomic plane
+  for the cursor), showing the cursor put the sprite where its CRTC last had it
+  and then moved it. The move can wait a refresh: on vc4 it does when the sprite
+  is partly past the left edge, so a pointer entering a display flashed where it
+  had left it. The image and the position now go in one `DRM_IOCTL_MODE_CURSOR`.
+  (#401)
+
 ## v5.3.0 — 2026-12-02: DRM_MODE_ROTATE_0 needs no rotation property
 
 A plane-matching fix, and one new method. ABI-compatible: soname stays
