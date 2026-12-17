@@ -53,6 +53,16 @@ write_attr() {
   printf '%s' "${value}" > "${path}"
 }
 
+# Empty the instance's directories.  The links between its objects go first:
+# configfs refuses to remove an object that has one or that one points to.
+remove_objects() {
+  find "${INSTANCE:?}" -mindepth 1 -type l -delete
+  local sub
+  for sub in planes connectors encoders crtcs; do
+    find "${INSTANCE:?}/${sub}" -mindepth 1 -maxdepth 1 -type d -exec rmdir {} +
+  done
+}
+
 provision_up() {
   if [[ -d ${INSTANCE} ]] && [[ $(cat "${INSTANCE}/enabled" 2>/dev/null || echo 0) == 1 ]]; then
     printf 'vkms instance %s already enabled, leaving alone\n' "${NAME}"
@@ -65,8 +75,7 @@ provision_up() {
     # Pre-existing but disabled instance — wipe its subobjects so we
     # don't double-create.
     write_attr "${INSTANCE}/enabled" 0 2>/dev/null || true
-    rmdir "${INSTANCE}"/planes/* "${INSTANCE}"/connectors/* \
-          "${INSTANCE}"/encoders/* "${INSTANCE}"/crtcs/* 2>/dev/null || true
+    remove_objects
   fi
 
   # Two pipelines: pipe0 (crtc0/enc0/conn0/plane0) and pipe1.
@@ -112,11 +121,7 @@ provision_down() {
     return 0
   fi
   write_attr "${INSTANCE}/enabled" 0 || true
-  # rmdir leaves are in reverse-dependency order: planes/connectors/encoders, then crtcs.
-  rmdir "${INSTANCE}"/planes/* 2>/dev/null || true
-  rmdir "${INSTANCE}"/connectors/* 2>/dev/null || true
-  rmdir "${INSTANCE}"/encoders/* 2>/dev/null || true
-  rmdir "${INSTANCE}"/crtcs/* 2>/dev/null || true
+  remove_objects
   rmdir "${INSTANCE}"
   printf 'vkms instance %s removed\n' "${NAME}"
 }
