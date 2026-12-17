@@ -411,6 +411,14 @@ if has_xcursor
     ),
   )
 
+  test('test_cursor_legacy_show_vkms',
+    executable('test_cursor_legacy_show_vkms',
+      'integration/test_cursor_legacy_show_vkms.cpp',
+      dependencies : [test_deps, dependency('dl')],
+    ),
+    is_parallel : false,
+  )
+
   test('test_cursor_overlay_clip_vkms',
     executable('test_cursor_overlay_clip_vkms',
       'integration/test_cursor_overlay_clip_vkms.cpp',

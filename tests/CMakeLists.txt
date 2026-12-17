@@ -173,6 +173,11 @@ if(DRM_CXX_HAS_XCURSOR)
     drm-cxx::drm-cxx GTest::gtest GTest::gtest_main)
   gtest_discover_tests(test_cursor_overlay_clip_vkms)
 
+  add_executable(test_cursor_legacy_show_vkms integration/test_cursor_legacy_show_vkms.cpp)
+  target_link_libraries(test_cursor_legacy_show_vkms PRIVATE
+    drm-cxx::drm-cxx GTest::gtest GTest::gtest_main ${CMAKE_DL_LIBS})
+  gtest_discover_tests(test_cursor_legacy_show_vkms)
+
   add_executable(test_layer_scene_commit_hook_vkms integration/test_layer_scene_commit_hook_vkms.cpp)
   target_link_libraries(test_layer_scene_commit_hook_vkms PRIVATE
     drm-cxx::drm-cxx GTest::gtest GTest::gtest_main)
