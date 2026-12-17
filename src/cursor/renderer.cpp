@@ -900,14 +900,25 @@ drm::expected<void, std::error_code> Renderer::Impl::stage_position(drm::AtomicR
 drm::expected<void, std::error_code> Renderer::Impl::commit_position(int crtc_x, int crtc_y) {
   if (path == PlanePath::kLegacy) {
     const auto [px, py] = hotspot_adjust(crtc_x, crtc_y);
-    // First legacy install: point the CRTC at our GEM handle.
+    // Legacy install: point the CRTC at our GEM handle and place it in one
+    // call. drmModeSetCursor alone shows the sprite where this CRTC last had
+    // it, for a refresh or more when the move that follows has to wait.
     // Subsequent moves are cheap drmModeMoveCursor calls.
     if (first_commit_needed) {
       auto& ab = active_buffer();
-      if (drmModeSetCursor(drm_fd, crtc_id, ab.handle(), ab.width(), ab.height()) != 0) {
+      drm_mode_cursor install{};
+      install.flags = DRM_MODE_CURSOR_BO | DRM_MODE_CURSOR_MOVE;
+      install.crtc_id = crtc_id;
+      install.x = px;
+      install.y = py;
+      install.width = ab.width();
+      install.height = ab.height();
+      install.handle = ab.handle();
+      if (drmIoctl(drm_fd, DRM_IOCTL_MODE_CURSOR, &install) != 0) {
         return drm::unexpected<std::error_code>(std::error_code(errno, std::system_category()));
       }
       first_commit_needed = false;
+      return {};
     }
     if (drmModeMoveCursor(drm_fd, crtc_id, px, py) != 0) {
       return drm::unexpected<std::error_code>(std::error_code(errno, std::system_category()));
