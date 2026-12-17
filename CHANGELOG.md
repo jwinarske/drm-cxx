@@ -1,5 +1,29 @@
 # Changelog
 
+## v5.3.2 — 2026-12-17: input devices' fds are closed
+
+A session fix. Drop-in for 5.3.1: same soname (`libdrm-cxx.so.5`), same exported
+symbols. One change in behavior: `session::Seat`'s resume callback no longer
+fires for devices opened through `input_opener()`.
+
+### Fixes
+
+- `Seat::input_opener()` gave a closed device back to libseat but left its fd
+  open, so each switch away from the session and back left one open fd per input
+  device. It now closes the fd. (#403, #404)
+- A resume that came before libinput had suspended reopened the input devices
+  itself, to an fd nothing would use. They are libinput's to reopen, and are now
+  left to it. (#404)
+- A resume callback may open devices, as resuming libinput does. That added to
+  the map the resume was iterating. (#404)
+- `scripts/vkms_dual.sh down` removes the instance, instead of failing with
+  "Directory not empty" and leaving it until a reboot. (#405)
+
+### Documentation
+
+- `Seat` never closed the fds of devices taken with `take_device()`, though its
+  comments said it did. They now say that closing them is the caller's. (#404)
+
 ## v5.3.1 — 2026-12-16: the legacy cursor is shown where it is asked to be
 
 A cursor fix. Drop-in for 5.3.0: same soname (`libdrm-cxx.so.5`), same exported
