@@ -173,6 +173,7 @@ drm::expected<std::size_t, std::error_code> Allocator::apply(
     Output& output, AtomicRequest& req, const uint32_t commit_flags,
     drm::span<const uint32_t> external_reserved, const bool test_only) {
   test_commits_this_frame_ = 0;
+  master_lost_ = false;
   // Diagnostics are per-apply; reset before any property-writing path
   // can run. apply_layer_to_plane_real and disable_unused_planes both
   // bump the same counters.
@@ -645,6 +646,14 @@ drm::expected<std::size_t, std::error_code> Allocator::full_search(Output& outpu
       }
     }
     total_assigned = best_assignment.size();
+  }
+
+  // A TEST failed on lost master, so whatever was left unplaced only looks
+  // unplaceable. Marking it for composition would build a composition target
+  // (a GPU compositor: its own EGL display and render-node fds) for a frame
+  // that cannot be committed. Report the loss, as the warm-start paths do.
+  if (master_lost_) {
+    return drm::unexpected<std::error_code>(std::make_error_code(std::errc::permission_denied));
   }
 
   // Apply the best assignment. Real-commit path → minimization-aware
@@ -1516,6 +1525,9 @@ bool Allocator::probe_rejected(const uint32_t crtc_index, const uint32_t plane_i
 
 std::error_code Allocator::try_test_commit(const PlaneAssignment& assignment, const uint32_t flags,
                                            const uint32_t crtc_index) {
+  if (master_lost_) {
+    return std::make_error_code(std::errc::permission_denied);
+  }
   if (test_commits_this_frame_ >= max_test_commits_) {
     return std::make_error_code(std::errc::resource_unavailable_try_again);
   }
@@ -1575,6 +1587,12 @@ std::error_code Allocator::try_test_commit(const PlaneAssignment& assignment, co
     // the only way forward is bisecting the set by hand against a driver that
     // accepts the same plane under a smaller one.
     test_req.dump("rejected request");
+  }
+
+  // Lost master is no verdict about the planes: keep it out of both caches.
+  if (!result.has_value() && result.error() == std::errc::permission_denied) {
+    master_lost_ = true;
+    return result.error();
   }
 
   // Record in failure cache

@@ -535,6 +535,9 @@ class Allocator {
 
   std::size_t max_test_commits_{16};
   std::size_t test_commits_this_frame_{0};
+  // Set when a TEST of this apply() came back EACCES: the seat lost master,
+  // so every later TEST fails too and says nothing about the planes.
+  bool master_lost_{false};
 
   TestPreparer test_preparer_;
 

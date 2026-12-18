@@ -434,6 +434,14 @@ if has_xcursor
     ),
     is_parallel : false,
   )
+
+  test('test_layer_scene_lost_master_vkms',
+    executable('test_layer_scene_lost_master_vkms',
+      'integration/test_layer_scene_lost_master_vkms.cpp',
+      dependencies : test_deps,
+    ),
+    is_parallel : false,
+  )
 endif
 
 if has_blend2d
