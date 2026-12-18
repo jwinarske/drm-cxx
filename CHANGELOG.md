@@ -1,5 +1,26 @@
 # Changelog
 
+## v5.4.0 — 2026-12-17: a lost master is not composited
+
+A plane-allocation fix. ABI-compatible: soname stays `libdrm-cxx.so.5` and no
+exported symbol was removed, but `Allocator` grew (below); recompile if you
+construct or embed it.
+
+### Breaking changes
+
+- **ABI only:** `planes::Allocator` gains a private member. (#407)
+
+### Fixes
+
+- A frame that needed a full plane search after the seat lost master had every
+  TEST fail with EACCES, and the search took that as no plane fitting. The
+  layers went to composition, and the scene built a composition target for a
+  frame that could not be committed: with EGL, a GPU compositor with its own EGL
+  display and card and render-node fds, kept for the life of the scene and
+  rebuilt on every resume. The full search now returns EACCES, as the warm-start
+  paths did, keeps it out of the failure caches, and the scene stays suspended
+  until resume. (#407)
+
 ## v5.3.2 — 2026-12-17: input devices' fds are closed
 
 A session fix. Drop-in for 5.3.1: same soname (`libdrm-cxx.so.5`), same exported
