@@ -182,6 +182,11 @@ if(DRM_CXX_HAS_XCURSOR)
   target_link_libraries(test_layer_scene_commit_hook_vkms PRIVATE
     drm-cxx::drm-cxx GTest::gtest GTest::gtest_main)
   gtest_discover_tests(test_layer_scene_commit_hook_vkms)
+
+  add_executable(test_layer_scene_lost_master_vkms integration/test_layer_scene_lost_master_vkms.cpp)
+  target_link_libraries(test_layer_scene_lost_master_vkms PRIVATE
+    drm-cxx::drm-cxx GTest::gtest GTest::gtest_main)
+  gtest_discover_tests(test_layer_scene_lost_master_vkms)
 endif()
 
 # VKMS integration test — self-skips when vkms is absent. Kept out of

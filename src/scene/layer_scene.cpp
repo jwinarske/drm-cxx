@@ -4177,6 +4177,11 @@ drm::expected<FrameBuildPtr, std::error_code> LayerScene::Impl::build_frame_into
     auto assigned =  // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         allocator_->apply(output_, req, effective_flags, reserved_span, test_only);
     if (!assigned) {
+      // Lost master during the TESTs: short-circuit until resume, as a
+      // rejected real commit does in finalize_frame.
+      if (assigned.error() == std::errc::permission_denied) {
+        suspended_ = true;
+      }
       release_all(acquisitions);
       return drm::unexpected<std::error_code>(assigned.error());
     }
