@@ -23,6 +23,7 @@
 
 #include <drm-cxx/core/device.hpp>
 #include <drm-cxx/detail/expected.hpp>
+#include <drm-cxx/planes/plane_registry.hpp>
 #include <drm-cxx/scene/compatibility_report.hpp>
 #include <drm-cxx/scene/dumb_buffer_source.hpp>
 #include <drm-cxx/scene/layer.hpp>
@@ -193,6 +194,50 @@ TEST(LayerSceneRebindVkms, NoOpRebindPreservesHandlesAndLetsCommitSucceed) {
          "(per-plane snapshot was reset)";
 
   cleanup_crtc(fx.dev->fd(), fx.active.crtc_id);
+}
+
+// A scene given the caller's plane list keeps a copy: it commits, and rebinds,
+// after that list is gone.
+TEST(LayerSceneRebindVkms, SceneFromACallersPlaneListOutlivesIt) {
+  const auto node = drm::test::find_vkms_node();
+  if (!node) {
+    GTEST_SKIP() << "VKMS not loaded — `sudo modprobe vkms enable_overlay=1` "
+                    "to enable this test";
+  }
+  auto fx_r = open_vkms_scene(*node);
+  ASSERT_TRUE(fx_r.has_value()) << fx_r.error().message();
+  auto& fx = *fx_r;
+  fx.scene.reset();
+  {
+    auto planes = drm::planes::PlaneRegistry::enumerate(*fx.dev);
+    ASSERT_TRUE(planes.has_value()) << planes.error().message();
+    LayerScene::Config cfg;
+    cfg.crtc_id = fx.active.crtc_id;
+    cfg.connector_id = fx.active.connector_id;
+    cfg.mode = fx.active.mode;
+    cfg.plane_registry = &*planes;
+    auto scene = LayerScene::create(*fx.dev, cfg);
+    ASSERT_TRUE(scene.has_value()) << scene.error().message();
+    fx.scene = std::move(*scene);
+  }
+
+  const auto w = fx.active.mode.hdisplay;
+  const auto h = fx.active.mode.vdisplay;
+  auto source = DumbBufferSource::create(*fx.dev, w, h, DRM_FORMAT_ARGB8888);
+  ASSERT_TRUE(source.has_value());
+  LayerDesc desc;
+  desc.source = std::move(*source);
+  desc.display.src_rect = drm::scene::Rect{0, 0, w, h};
+  desc.display.dst_rect = drm::scene::Rect{0, 0, w, h};
+  desc.display.zpos = 1;
+  ASSERT_TRUE(fx.scene->add_layer(std::move(desc)).has_value());
+
+  auto first = fx.scene->commit();
+  ASSERT_TRUE(first.has_value()) << first.error().message();
+  EXPECT_EQ(first->layers_assigned, 1U);
+  ASSERT_TRUE(fx.scene->rebind(fx.active.crtc_id, fx.active.connector_id, fx.active.mode));
+  auto second = fx.scene->commit();
+  EXPECT_TRUE(second.has_value()) << second.error().message();
 }
 
 // Proposal-2 round-trip. The scene resolves a layer by its opaque

@@ -4539,7 +4539,10 @@ drm::expected<std::unique_ptr<LayerScene>, std::error_code> LayerScene::create(d
     return drm::unexpected<std::error_code>(std::make_error_code(std::errc::invalid_argument));
   }
 
-  auto registry = drm::planes::PlaneRegistry::enumerate(dev);
+  auto registry =
+      cfg.plane_registry != nullptr
+          ? drm::expected<drm::planes::PlaneRegistry, std::error_code>(cfg.plane_registry->clone())
+          : drm::planes::PlaneRegistry::enumerate(dev);
   if (!registry) {
     return drm::unexpected<std::error_code>(registry.error());
   }

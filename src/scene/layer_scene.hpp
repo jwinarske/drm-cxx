@@ -45,6 +45,10 @@ class Device;
 class PageFlip;
 }  // namespace drm
 
+namespace drm::planes {
+class PlaneRegistry;
+}  // namespace drm::planes
+
 namespace drm::sync {
 class SyncFence;
 }  // namespace drm::sync
@@ -100,10 +104,16 @@ class LayerScene {
     /// every scene — the dlopen-probe runs only when the application
     /// actually intends to use streams.
     StreamCapability stream_capability{};
+
+    /// The device's planes, when the caller has enumerated them already:
+    /// create() copies the list instead of asking the kernel again, which
+    /// takes milliseconds on a device with many planes. Read during create()
+    /// only. Must come from the same device; rebind() enumerates the new one.
+    const planes::PlaneRegistry* plane_registry{nullptr};
   };
 
   /// Build a LayerScene bound to the given CRTC + connector + mode.
-  /// Enumerates the device's plane registry and caches the connector's
+  /// Enumerates the device's plane registry (unless given one) and caches the connector's
   /// and CRTC's atomic properties up front — neither lookup runs again
   /// for the scene's lifetime will re-enumerate).
   [[nodiscard]] static drm::expected<std::unique_ptr<LayerScene>, std::error_code> create(

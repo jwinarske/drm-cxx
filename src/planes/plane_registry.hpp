@@ -239,6 +239,10 @@ class PlaneRegistry {
   PlaneRegistry& operator=(PlaneRegistry&&) noexcept = default;
   ~PlaneRegistry() = default;
 
+  /// A second registry of the same planes and blend limits, for another
+  /// owner. Asks the kernel nothing; no plane is excluded from it.
+  [[nodiscard]] PlaneRegistry clone() const;
+
   [[nodiscard]] drm::span<const PlaneCapabilities> all() const noexcept;
 
   /// Planes compatible with `crtc_index`, less the excluded ones. The

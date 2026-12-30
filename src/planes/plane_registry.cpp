@@ -7,6 +7,7 @@
 #include "multirect.hpp"
 
 #include <drm-cxx/detail/expected.hpp>
+#include <drm-cxx/detail/property_lookup.hpp>
 #include <drm-cxx/detail/span.hpp>
 #include <drm-cxx/fmt/format_mod.hpp>
 
@@ -118,39 +119,6 @@ bool is_reset_on_arm(const char* name) {
   return std::find(k_names.begin(), k_names.end(), std::string_view(name)) != k_names.end();
 }
 
-DRMPlaneType parse_plane_type(const int fd, const uint32_t plane_id) {
-  auto* props = drmModeObjectGetProperties(fd, plane_id, DRM_MODE_OBJECT_PLANE);
-  if (props == nullptr) {
-    return DRMPlaneType::OVERLAY;
-  }
-
-  const auto prop_ids = drm::span<const uint32_t>(props->props, props->count_props);
-  const auto prop_vals = drm::span<const uint64_t>(props->prop_values, props->count_props);
-
-  DRMPlaneType result = DRMPlaneType::OVERLAY;
-  for (uint32_t i = 0; i < props->count_props; ++i) {
-    auto* prop = drmModeGetProperty(fd, prop_ids[i]);
-    if (prop == nullptr) {
-      continue;
-    }
-
-    if (std::strcmp(prop->name, "type") == 0) {
-      if (const auto val = prop_vals[i]; val == DRM_PLANE_TYPE_PRIMARY) {
-        result = DRMPlaneType::PRIMARY;
-      } else if (val == DRM_PLANE_TYPE_CURSOR) {
-        result = DRMPlaneType::CURSOR;
-      } else {
-        result = DRMPlaneType::OVERLAY;
-      }
-      drmModeFreeProperty(prop);
-      break;
-    }
-    drmModeFreeProperty(prop);
-  }
-  drmModeFreeObjectProperties(props);
-  return result;
-}
-
 void parse_in_formats_blob(const int fd, const uint32_t blob_id, PlaneCapabilities& caps) {
   auto* blob = drmModeGetPropertyBlob(fd, blob_id);
   if (blob == nullptr) {
@@ -167,7 +135,8 @@ void parse_in_formats_blob(const int fd, const uint32_t blob_id, PlaneCapabiliti
   drmModeFreePropertyBlob(blob);
 }
 
-void detect_plane_capabilities(const int fd, const uint32_t plane_id, PlaneCapabilities& caps) {
+void detect_plane_capabilities(const int fd, const uint32_t plane_id,
+                               drm::detail::PropertyLookup& lookup, PlaneCapabilities& caps) {
   auto* props = drmModeObjectGetProperties(fd, plane_id, DRM_MODE_OBJECT_PLANE);
   if (props == nullptr) {
     return;
@@ -177,12 +146,18 @@ void detect_plane_capabilities(const int fd, const uint32_t plane_id, PlaneCapab
   const auto prop_vals = drm::span<const uint64_t>(props->prop_values, props->count_props);
 
   for (uint32_t i = 0; i < props->count_props; ++i) {
-    auto* prop = drmModeGetProperty(fd, prop_ids[i]);
+    const auto* prop = lookup.get(prop_ids[i]);
     if (prop == nullptr) {
       continue;
     }
 
-    if (std::strcmp(prop->name, "zpos") == 0) {
+    if (std::strcmp(prop->name, "type") == 0) {
+      if (prop_vals[i] == DRM_PLANE_TYPE_PRIMARY) {
+        caps.type = DRMPlaneType::PRIMARY;
+      } else if (prop_vals[i] == DRM_PLANE_TYPE_CURSOR) {
+        caps.type = DRMPlaneType::CURSOR;
+      }
+    } else if (std::strcmp(prop->name, "zpos") == 0) {
       // For range properties, extract min/max
       if (((prop->flags & DRM_MODE_PROP_RANGE) != 0U) && prop->count_values >= 2) {
         const auto prop_values = drm::span<const uint64_t>(prop->values, prop->count_values);
@@ -292,8 +267,6 @@ void detect_plane_capabilities(const int fd, const uint32_t plane_id, PlaneCapab
     } else if (std::strcmp(prop->name, "PLANE_HDR_MULT") == 0) {
       caps.has_plane_hdr_mult = true;
     }
-
-    drmModeFreeProperty(prop);
   }
   drmModeFreeObjectProperties(props);
 }
@@ -324,6 +297,7 @@ drm::expected<PlaneRegistry, std::error_code> PlaneRegistry::enumerate(const Dev
     cursor_h = 0;
   }
 
+  drm::detail::PropertyLookup lookup(fd);
   for (uint32_t i = 0; i < plane_res->count_planes; ++i) {
     auto* plane = drmModeGetPlane(fd, plane_ids[i]);
     if (plane == nullptr) {
@@ -334,13 +308,12 @@ drm::expected<PlaneRegistry, std::error_code> PlaneRegistry::enumerate(const Dev
     caps.id = plane->plane_id;
     caps.possible_crtcs = plane->possible_crtcs;
     caps.formats.assign(plane->formats, plane->formats + plane->count_formats);
-    caps.type = parse_plane_type(fd, plane->plane_id);
+    caps.type = DRMPlaneType::OVERLAY;
+    detect_plane_capabilities(fd, plane->plane_id, lookup, caps);
     if (caps.type == DRMPlaneType::CURSOR) {
       caps.cursor_max_w = static_cast<uint32_t>(cursor_w);
       caps.cursor_max_h = static_cast<uint32_t>(cursor_h);
     }
-
-    detect_plane_capabilities(fd, plane->plane_id, caps);
     caps.build_format_metadata();
 
     drmModeFreePlane(plane);
@@ -405,6 +378,13 @@ PlaneRegistry PlaneRegistry::from_capabilities(std::vector<PlaneCapabilities> ca
     plane.build_format_metadata();
   }
   return registry;
+}
+
+PlaneRegistry PlaneRegistry::clone() const {
+  PlaneRegistry copy;
+  copy.planes_ = planes_;
+  copy.blend_limits_ = blend_limits_;
+  return copy;
 }
 
 drm::span<const PlaneCapabilities> PlaneRegistry::all() const noexcept {

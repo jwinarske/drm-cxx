@@ -307,3 +307,25 @@ TEST(PlaneRegistryTest, ExcludedPlanesLeaveForCrtcInPlace) {
   reg.set_excluded_planes({});
   EXPECT_EQ(view.size(), 3U);
 }
+
+// A clone holds the planes and blend limits, not the exclusions, and shares
+// nothing with the registry it came from.
+TEST(PlaneRegistryTest, CloneOutlivesItsSource) {
+  std::vector<drm::planes::PlaneCapabilities> caps(2);
+  for (std::uint32_t i = 0; i < caps.size(); ++i) {
+    caps[i].id = 10 + i;
+    caps[i].possible_crtcs = 0x1;
+  }
+  std::optional<drm::planes::PlaneRegistry> reg(
+      drm::planes::PlaneRegistry::from_capabilities(std::move(caps)));
+  reg->set_blend_limit(0, 5);
+  const std::array<std::uint32_t, 1> claimed{11};
+  reg->set_excluded_planes(claimed);
+  ASSERT_EQ(reg->for_crtc(0).size(), 1U);
+
+  const auto copy = reg->clone();
+  reg.reset();
+  ASSERT_EQ(copy.for_crtc(0).size(), 2U);
+  EXPECT_EQ(copy.for_crtc(0)[1]->id, 11U);
+  EXPECT_EQ(copy.blend_limit(0), std::optional<std::uint32_t>(5));
+}
