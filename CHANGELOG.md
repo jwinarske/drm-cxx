@@ -1,26 +1,30 @@
 # Changelog
 
-## Unreleased
+## v5.5.0 — 2026-12-30: each property is asked for once
+
+Less work at start-up on devices with many planes. Same soname,
+`libdrm-cxx.so.5`, and no exported symbol was removed, but two public types grew
+(below); recompile if you construct or embed them.
 
 ### Breaking changes
 
 - **ABI only:** `PropertyStore` gains private members and
-  `scene::LayerScene::Config` gains a field; recompile what embeds them.
+  `scene::LayerScene::Config` gains a field; recompile what embeds them. (#409)
 
 ### API
 
 - `scene::LayerScene::Config::plane_registry` takes the planes of a caller that
   has enumerated them already, so that `create()` does not ask the kernel again.
-  The scene keeps a copy.
+  The scene keeps a copy. (#409)
 - `planes::PlaneRegistry::clone()` returns a second registry of the same planes
-  and blend limits, without the exclusions.
+  and blend limits, without the exclusions. (#409)
 
 ### Performance
 
 - The kernel is asked about each property once per walk over the planes, not
   once per plane that carries it, and `PlaneRegistry::enumerate()` reads a
   plane's properties once instead of twice. `PropertyStore` remembers names and
-  flags the same way, until `clear()`.
+  flags the same way, until `clear()` or another fd. (#409)
 
 ## v5.4.0 — 2026-12-17: a lost master is not composited
 
