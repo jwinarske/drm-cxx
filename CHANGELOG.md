@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- `sync::SyncFence::wait()` took every positive `poll()` result for a signaled
+  fence. A closed fd now gives `bad_file_descriptor`, and an error or a hangup
+  without a signal gives `io_error`.
+- A signal handler running during `SyncFence::wait()` made it fail with EINTR,
+  and an external DMA-BUF ring with a fence deadline dropped the frame. The wait
+  now goes on for what is left of its time.
+
 ## v5.5.0 — 2026-12-30: each property is asked for once
 
 Less work at start-up on devices with many planes. Same soname,
