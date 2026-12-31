@@ -1,15 +1,18 @@
 # Changelog
 
-## Unreleased
+## v5.5.1 — 2026-12-31: only a signaled fence ends the wait
+
+Two fixes to `SyncFence::wait()`. ABI-compatible: soname stays `libdrm-cxx.so.5`
+and no public type changed.
 
 ### Fixes
 
 - `sync::SyncFence::wait()` took every positive `poll()` result for a signaled
   fence. A closed fd now gives `bad_file_descriptor`, and an error or a hangup
-  without a signal gives `io_error`.
+  without a signal gives `io_error`. (#411)
 - A signal handler running during `SyncFence::wait()` made it fail with EINTR,
   and an external DMA-BUF ring with a fence deadline dropped the frame. The wait
-  now goes on for what is left of its time.
+  now goes on for what is left of its time. (#411)
 
 ## v5.5.0 — 2026-12-30: each property is asked for once
 
