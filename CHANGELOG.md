@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- **ABI only:** `PropertyStore` gains private members and
+  `scene::LayerScene::Config` gains a field; recompile what embeds them.
+
+### API
+
+- `scene::LayerScene::Config::plane_registry` takes the planes of a caller that
+  has enumerated them already, so that `create()` does not ask the kernel again.
+  The scene keeps a copy.
+- `planes::PlaneRegistry::clone()` returns a second registry of the same planes
+  and blend limits, without the exclusions.
+
+### Performance
+
+- The kernel is asked about each property once per walk over the planes, not
+  once per plane that carries it, and `PlaneRegistry::enumerate()` reads a
+  plane's properties once instead of twice. `PropertyStore` remembers names and
+  flags the same way, until `clear()`.
+
 ## v5.4.0 — 2026-12-17: a lost master is not composited
 
 A plane-allocation fix. ABI-compatible: soname stays `libdrm-cxx.so.5` and no
