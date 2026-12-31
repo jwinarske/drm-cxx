@@ -21,6 +21,12 @@ class SyncFence {
   // True once this holds a real sync_file fd (e.g. a commit wrote an OUT_FENCE).
   [[nodiscard]] bool valid() const noexcept { return fd_ >= 0; }
 
+  // Wait until the fence has signaled, for `timeout` in total; a negative one has
+  // no limit. Success means that the work behind the fence has ended, so its
+  // buffers are free to use; the kernel signals a fence after a GPU reset as well,
+  // so it does not mean that the work succeeded. Errors: timed_out;
+  // bad_file_descriptor for an empty fence or a closed fd; io_error when the fd
+  // reports an error or a hangup without having signaled.
   [[nodiscard]] drm::expected<void, std::error_code> wait(std::chrono::milliseconds timeout) const;
   // Merge another fence into this one. The other fence is consumed (moved from).
   [[nodiscard]] drm::expected<void, std::error_code> merge(SyncFence other);

@@ -5,6 +5,7 @@
 
 #include <drm-cxx/detail/expected.hpp>
 
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <limits>
@@ -56,20 +57,42 @@ drm::expected<void, std::error_code> SyncFence::wait(std::chrono::milliseconds t
     return drm::unexpected<std::error_code>(std::make_error_code(std::errc::bad_file_descriptor));
   }
 
+  using Clock = std::chrono::steady_clock;
+  constexpr std::chrono::milliseconds k_max_wait{std::numeric_limits<int>::max()};
+  // A negative timeout waits without a limit, as poll() has it.
+  bool const forever = timeout.count() < 0;
+  auto remaining = std::clamp(timeout, std::chrono::milliseconds(0), k_max_wait);
+  auto const deadline = Clock::now() + remaining;
+
   struct pollfd pfd{};
   pfd.fd = fd_;
   pfd.events = POLLIN;
 
-  auto ms = timeout.count();
-  if (ms > std::numeric_limits<int>::max()) {
-    ms = std::numeric_limits<int>::max();
-  }
-  int const ret = ::poll(&pfd, 1, static_cast<int>(ms));
-  if (ret < 0) {
-    return drm::unexpected<std::error_code>(std::error_code(errno, std::system_category()));
+  int ret = 0;
+  while ((ret = ::poll(&pfd, 1, forever ? -1 : static_cast<int>(remaining.count()))) < 0) {
+    if (errno != EINTR) {
+      return drm::unexpected<std::error_code>(std::error_code(errno, std::system_category()));
+    }
+    // A signal handler ran. Go on for what is left of the time, and look at the
+    // fence once more when nothing is.
+    if (!forever) {
+      // Rounded up, so that the wait does not end early.
+      auto const left = std::chrono::duration_cast<std::chrono::milliseconds>(
+          deadline - Clock::now() + std::chrono::microseconds(999));
+      remaining = std::max(std::chrono::milliseconds(0), left);
+    }
   }
   if (ret == 0) {
     return drm::unexpected<std::error_code>(std::make_error_code(std::errc::timed_out));
+  }
+  if ((pfd.revents & POLLNVAL) != 0) {
+    return drm::unexpected<std::error_code>(std::make_error_code(std::errc::bad_file_descriptor));
+  }
+  // A sync_file reports a signaled fence as POLLIN and nothing else. POLLERR or
+  // POLLHUP alone comes from an fd that is not one, and says nothing about the
+  // work being done.
+  if ((pfd.revents & POLLIN) == 0) {
+    return drm::unexpected<std::error_code>(std::make_error_code(std::errc::io_error));
   }
   return {};
 }
