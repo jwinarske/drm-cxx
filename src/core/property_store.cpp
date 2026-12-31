@@ -25,6 +25,11 @@ drm::expected<void, std::error_code> PropertyStore::cache_properties(const int f
     return drm::unexpected<std::error_code>(std::error_code(errno, std::system_category()));
   }
 
+  if (fd != fd_) {
+    known_.clear();
+    fd_ = fd;
+  }
+
   auto& entries = store_.try_emplace(object_id).first->second;
   entries.clear();
   entries.reserve(props->count_props);
@@ -33,19 +38,22 @@ drm::expected<void, std::error_code> PropertyStore::cache_properties(const int f
   const auto prop_vals = drm::span<const uint64_t>(props->prop_values, props->count_props);
 
   for (uint32_t i = 0; i < props->count_props; ++i) {
-    auto* prop = drmModeGetProperty(fd, prop_ids[i]);
-    if (prop == nullptr) {
-      continue;
+    auto it = known_.find(prop_ids[i]);
+    if (it == known_.end()) {
+      auto* prop = drmModeGetProperty(fd, prop_ids[i]);
+      if (prop == nullptr) {
+        continue;
+      }
+      it = known_.emplace(prop_ids[i], Known{prop->name, prop->flags}).first;
+      drmModeFreeProperty(prop);
     }
 
     entries.push_back(PropertyInfo{
         prop_ids[i],
-        prop->name,
+        it->second.name,
         prop_vals[i],
-        prop->flags,
+        it->second.flags,
     });
-
-    drmModeFreeProperty(prop);
   }
 
   drmModeFreeObjectProperties(props);
@@ -116,6 +124,7 @@ const std::vector<PropertyInfo>* PropertyStore::properties(const uint32_t object
 
 void PropertyStore::clear() noexcept {
   store_.clear();
+  known_.clear();
 }
 
 }  // namespace drm

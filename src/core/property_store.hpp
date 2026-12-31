@@ -44,11 +44,21 @@ class PropertyStore {
 
   [[nodiscard]] const std::vector<PropertyInfo>* properties(uint32_t object_id) const;
 
+  // Also needed before caching from another device whose fd has the same number.
   void clear() noexcept;
 
  private:
   // object_id -> list of properties
   std::unordered_map<uint32_t, std::vector<PropertyInfo>> store_;
+
+  // What the kernel said about a property id, which many objects share. Kept
+  // for fd_, until clear().
+  struct Known {
+    std::string name;
+    uint32_t flags{};
+  };
+  std::unordered_map<uint32_t, Known> known_;
+  int fd_{-1};
 };
 
 }  // namespace drm
