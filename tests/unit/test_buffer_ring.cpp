@@ -188,6 +188,50 @@ void test_max_damage_rects_collapses_to_full() {
   CHECK(c->repaint.full);  // 3-rect union exceeds the cap -> full repaint
 }
 
+void test_oversized_frame_then_small_frames() {
+  present::BufferRing ring(3, /*max_damage_rects=*/2);
+  const auto a = ring.acquire();
+  present(ring, a->slot, {rect(0, 0, 1, 1)});  // seq 1
+  const auto b = ring.acquire();
+  present(ring, b->slot, {rect(0, 0, 1, 1), rect(1, 1, 1, 1), rect(2, 2, 1, 1)});  // seq 2: over
+  const auto c = ring.acquire();
+  present(ring, c->slot, {rect(3, 3, 3, 3)});  // seq 3
+  ring.release(a->slot);
+  ring.release(b->slot);
+
+  // b holds the oversized frame itself, so it only misses frame 3.
+  const auto d = ring.acquire();
+  CHECK(d->slot == b->slot);
+  CHECK(ring.age(d->slot) == 1);
+  CHECK(!d->repaint.full);
+  CHECK(d->repaint.region.size() == 1);
+  CHECK(d->repaint.region[0] == rect(3, 3, 3, 3));
+
+  // a predates the oversized frame: full, although frame 3 alone is small.
+  const auto e = ring.acquire();
+  CHECK(e->slot == a->slot);
+  CHECK(ring.age(e->slot) == 2);
+  CHECK(e->repaint.full);
+}
+
+void test_damage_at_the_cap_and_empty_damage_stay_partial() {
+  present::BufferRing ring(2, /*max_damage_rects=*/2);
+  const auto a = ring.acquire();
+  present(ring, a->slot, {});
+  const auto b = ring.acquire();
+  present(ring, b->slot, {rect(0, 0, 1, 1), rect(1, 1, 1, 1)});  // exactly the cap
+  ring.release(a->slot);
+  const auto c = ring.acquire();
+  CHECK(!c->repaint.full);
+  CHECK(c->repaint.region.size() == 2);
+
+  present(ring, c->slot, {});  // nothing changed
+  ring.release(b->slot);
+  const auto d = ring.acquire();
+  CHECK(!d->repaint.full);  // empty damage is not the same as unknown damage
+  CHECK(d->repaint.region.empty());
+}
+
 }  // namespace
 
 int main() {
@@ -198,6 +242,8 @@ int main() {
   test_damage_union_triple_buffer();
   test_stale_beyond_history_is_full();
   test_max_damage_rects_collapses_to_full();
+  test_oversized_frame_then_small_frames();
+  test_damage_at_the_cap_and_empty_damage_stay_partial();
 
   if (g_fail) {
     std::fprintf(stderr, "%d check(s) failed\n", g_fail);

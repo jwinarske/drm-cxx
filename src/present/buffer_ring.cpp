@@ -93,7 +93,14 @@ void BufferRing::present(std::size_t slot, drm::span<const Rect> frame_damage) {
     }
   }
   ++present_seq_;
-  damage_.emplace_back(frame_damage.begin(), frame_damage.end());
+  if (frame_damage.size() > max_damage_rects_) {
+    // Any slot older than this frame has to repaint in full, so neither this list
+    // nor the history before it is ever read: drop both instead of copying.
+    damage_.clear();
+    base_seq_ = present_seq_;
+  } else {
+    damage_.emplace_back(frame_damage.begin(), frame_damage.end());
+  }
   // Keep only as much damage history as the deepest reusable slot can need; older
   // frames falling off just force a full repaint for any slot that stale (safe).
   while (damage_.size() > max_slots_) {
