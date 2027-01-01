@@ -47,6 +47,7 @@ class BufferRing {
   // `max_slots` caps how deep the ring grows (>=1). `max_damage_rects` bounds the
   // accumulated union; a union exceeding it collapses to a full repaint so the
   // per-frame rect set stays small (a documented bandwidth-vs-bookkeeping knob).
+  // A single frame with more rects than that is not stored at all.
   explicit BufferRing(std::size_t max_slots = 3, std::size_t max_damage_rects = 16);
 
   struct Lease {
@@ -88,7 +89,8 @@ class BufferRing {
 
   std::vector<Slot> slots_;
   // Recent per-frame damage. damage_.front() is the damage of present sequence
-  // (base_seq_ + 1); damage_.back() that of present_seq_.
+  // (base_seq_ + 1); damage_.back() that of present_seq_. Empty when the last
+  // frame had too many rects to track (base_seq_ == present_seq_).
   std::deque<std::vector<Rect>> damage_;
   std::uint64_t present_seq_{0};  // last committed present sequence (0 = none yet)
   std::uint64_t base_seq_{0};     // present_seq just before damage_.front()
